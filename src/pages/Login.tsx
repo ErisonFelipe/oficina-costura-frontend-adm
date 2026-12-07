@@ -263,14 +263,14 @@ export const Login: React.FC = () => {
           </form>
 
           {/* Credenciais de desenvolvimento */}
-          <div className="mt-8 p-4 rounded-lg bg-accent-bg/50 border border-accent-light/50">
+          {/* <div className="mt-8 p-4 rounded-lg bg-accent-bg/50 border border-accent-light/50">
             <p className="text-xs font-semibold text-accent uppercase tracking-wider mb-2">
               Credenciais de desenvolvimento
             </p>
             <p className="text-xs text-text-secondary font-mono">
               admin@oficina.local / admin123
             </p>
-          </div>
+          </div> */}
 
           {/* Rodapé */}
           <p className="mt-8 text-center text-xs text-text-light">
