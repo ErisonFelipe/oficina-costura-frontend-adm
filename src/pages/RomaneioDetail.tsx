@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { FiSend } from 'react-icons/fi';
-import { openWhatsApp, buildRomaneioMessage } from '../utils/whatsapp';
+import { EnviarRomaneioModal } from '../components/ui/EnviarRomaneioModal';
 import {
   FiArrowLeft,
   FiDownload,
@@ -46,6 +46,7 @@ export const RomaneioDetail: React.FC = () => {
   const navigate = useNavigate();
 
   const [romaneio, setRomaneio] = useState<Romaneio | null>(null);
+  const [envio, setEnvio] = useState<{ name: string; phone: string } | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isEditing, setIsEditing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -161,39 +162,8 @@ export const RomaneioDetail: React.FC = () => {
       return;
     }
 
-    // Gera o PDF primeiro (fica pronto pro admin anexar)
-    try {
-      toast.loading('Preparando PDF...', { id: 'wpp' });
-
-      const blob = await api.romaneios.downloadPdf(romaneio.id);
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `romaneio-${romaneio.numero}.pdf`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      window.URL.revokeObjectURL(url);
-
-      toast.success('PDF baixado! Agora anexe na conversa do WhatsApp.', {
-        id: 'wpp',
-        duration: 5000,
-      });
-    } catch {
-      toast.error('Erro ao gerar PDF', { id: 'wpp' });
-    } 
-
-    // Abre o WhatsApp com a mensagem pronta
-    const message = buildRomaneioMessage({
-      numero: romaneio.numero,
-      cliente: romaneio.cliente,
-      produto: romaneio.produto,
-      data: romaneio.data,
-      quantidadePecas: romaneio.quantidadePecas,
-      cobranca: romaneio.cobranca,
-    });
-
-    openWhatsApp(client.phone, message);
+    // Abre a janela de envio (ela prepara o PDF e o link)
+    setEnvio({ name: client.name, phone: client.phone });
   };
 
   const handleDelete = async () => {
@@ -380,6 +350,13 @@ export const RomaneioDetail: React.FC = () => {
 
   return (
     <div className="max-w-5xl mx-auto">
+      <EnviarRomaneioModal
+        isOpen={!!envio}
+        onClose={() => setEnvio(null)}
+        romaneio={romaneio}
+        destinatario={envio}
+      />
+
       {/* ===== HEADER ===== */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
         <div className="flex items-center gap-4">

@@ -3,8 +3,7 @@
  * Ex: "(11) 99999-9999" → "5511999999999"
  */
 export function formatPhoneForWhatsApp(phone: string): string {
-  // Remove tudo que não é dígito
-  let digits = phone.replace(/\D/g, '');
+  const digits = phone.replace(/\D/g, '');
 
   // Se já tem o código do país (55), usa direto
   if (digits.startsWith('55') && digits.length >= 12) {
@@ -16,15 +15,16 @@ export function formatPhoneForWhatsApp(phone: string): string {
 }
 
 /**
- * Abre o WhatsApp com uma mensagem pré-preenchida.
- * No desktop, abre o WhatsApp Web.
- * No celular, abre o app.
+ * Abre a conversa do WhatsApp com a mensagem pronta.
+ * Usa api.whatsapp.com/send em vez de wa.me: o redirecionamento do wa.me
+ * estraga emojis no WhatsApp Web (chegavam como "�").
+ * Precisa ser chamado direto no clique (senão o navegador bloqueia a aba).
  */
 export function openWhatsApp(phone: string, message: string): void {
-  const formattedPhone = formatPhoneForWhatsApp(phone);
-  const encodedMessage = encodeURIComponent(message);
-  const url = `https://wa.me/${formattedPhone}?text=${encodedMessage}`;
-
+  // encodeURIComponent (espaço = %20); URLSearchParams usaria "+"
+  const url =
+    `https://api.whatsapp.com/send?phone=${formatPhoneForWhatsApp(phone)}` +
+    `&text=${encodeURIComponent(message)}`;
   window.open(url, '_blank', 'noopener,noreferrer');
 }
 
@@ -39,16 +39,31 @@ interface RomaneioForWhatsApp {
   };
 }
 
+interface PdfInfo {
+  /** PDF vai anexado (compartilhamento do celular). */
+  anexo?: boolean;
+  /** Link público do PDF (WhatsApp Web / computador). */
+  url?: string;
+  expiresAt?: string;
+}
+
 /**
  * Monta a mensagem padrão do romaneio para o WhatsApp.
  */
-export function buildRomaneioMessage(romaneio: RomaneioForWhatsApp): string {
+export function buildRomaneioMessage(romaneio: RomaneioForWhatsApp, pdf: PdfInfo = {}): string {
   const dataFormatada = romaneio.data.split('-').reverse().join('/');
-  const valorFormatado = romaneio.cobranca.valorTotal
-    .toLocaleString('pt-BR', {
-      style: 'currency',
-      currency: 'BRL',
-    });
+  const valorFormatado = romaneio.cobranca.valorTotal.toLocaleString('pt-BR', {
+    style: 'currency',
+    currency: 'BRL',
+  });
+
+  let linhaPdf = '📎 O PDF do romaneio segue em anexo.';
+  if (!pdf.anexo && pdf.url) {
+    const validade = pdf.expiresAt
+      ? ` (link válido até ${new Date(pdf.expiresAt).toLocaleDateString('pt-BR')})`
+      : '';
+    linhaPdf = `📄 Romaneio em PDF${validade}:\n${pdf.url}`;
+  }
 
   return `Olá, ${romaneio.cliente}! 👋
 
@@ -59,7 +74,7 @@ Segue o romaneio *#${romaneio.numero}* da Lunnexx.
 🔢 Quantidade: ${romaneio.quantidadePecas.toLocaleString('pt-BR')} peças
 💰 Valor total: ${valorFormatado}
 
-📎 O PDF em anexo contém todos os detalhes do romaneio.
+${linhaPdf}
 
 Qualquer dúvida, é só chamar!`;
 }

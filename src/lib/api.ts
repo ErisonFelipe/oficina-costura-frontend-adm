@@ -349,6 +349,15 @@ export const api = {
       await request(`/admin/romaneios/${id}`, { method: 'DELETE' }, true);
     },
 
+    /** Link público e temporário (30 dias) do PDF, para mandar ao cliente. */
+    async createPdfLink(id: string): Promise<{ data: { path: string; expiresAt: string } }> {
+      return request<{ data: { path: string; expiresAt: string } }>(
+        `/admin/romaneios/${id}/link`,
+        { method: 'POST', body: JSON.stringify({}) },
+        true
+      );
+    },
+
     getPdfUrl(id: string): string {
       return `${API_URL}/admin/romaneios/${id}/pdf`;
     },
