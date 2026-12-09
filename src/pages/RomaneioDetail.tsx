@@ -17,7 +17,24 @@ import {
 } from 'react-icons/fi';
 import toast from 'react-hot-toast';
 import { api } from '../lib/api';
-import type { Romaneio, GradeItem } from '../types';
+import type { Romaneio, GradeItem, RomaneioCobranca } from '../types';
+import {
+  calcRisco,
+  getValorCorte,
+  parseDecimal,
+  round2,
+} from '../utils/risco';
+import { formatBRL } from '../utils/pricing';
+
+/** Campos de cobrança no formato do form de edição. */
+const cobrancaToForm = (c: RomaneioCobranca) => ({
+  valorUnitario: c.valorUnitario,
+  valorCorte: getValorCorte(c),
+  cobrarRisco: !!c.risco?.cobrar,
+  riscoValorMetro: c.risco?.cobrar ? c.risco.valorMetro : '',
+  riscoMetros: c.risco?.cobrar ? c.risco.metros : '',
+  cobrancaObservacao: c.observacao || '',
+});
 
 export const RomaneioDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -59,9 +76,7 @@ export const RomaneioDetail: React.FC = () => {
           conferidoPor: res.data.conferidoPor || '',
           observacoes: res.data.observacoes || '',
           grade: res.data.grade,
-          valorUnitario: res.data.cobranca.valorUnitario,
-          valorTotal: res.data.cobranca.valorTotal,
-          cobrancaObservacao: res.data.cobranca.observacao || '',
+          ...cobrancaToForm(res.data.cobranca),
         });
       })
       .catch((err) => {
@@ -178,6 +193,15 @@ export const RomaneioDetail: React.FC = () => {
 
   const handleSave = async () => {
     if (!romaneio) return;
+
+    if (
+      form.cobrarRisco &&
+      (parseDecimal(form.riscoValorMetro) <= 0 || parseDecimal(form.riscoMetros) <= 0)
+    ) {
+      toast.error('Informe o valor do metro e a metragem do risco');
+      return;
+    }
+
     setIsSaving(true);
 
     try {
@@ -206,8 +230,13 @@ export const RomaneioDetail: React.FC = () => {
           quantidade: Number(g.quantidade) || 0,
         })),
         cobranca: {
-          valorUnitario: Number(form.valorUnitario),
-          valorTotal: Number(form.valorTotal),
+          valorUnitario: parseDecimal(form.valorUnitario),
+          valorCorte: parseDecimal(form.valorCorte),
+          risco: {
+            cobrar: !!form.cobrarRisco,
+            valorMetro: form.cobrarRisco ? parseDecimal(form.riscoValorMetro) : 0,
+            metros: form.cobrarRisco ? parseDecimal(form.riscoMetros) : 0,
+          },
           observacao: form.cobrancaObservacao || undefined,
         },
         observacoes: form.observacoes || undefined,
@@ -241,9 +270,7 @@ export const RomaneioDetail: React.FC = () => {
       conferidoPor: romaneio.conferidoPor || '',
       observacoes: romaneio.observacoes || '',
       grade: romaneio.grade,
-      valorUnitario: romaneio.cobranca.valorUnitario,
-      valorTotal: romaneio.cobranca.valorTotal,
-      cobrancaObservacao: romaneio.cobranca.observacao || '',
+      ...cobrancaToForm(romaneio.cobranca),
     });
     setIsEditing(false);
   };
@@ -630,24 +657,103 @@ export const RomaneioDetail: React.FC = () => {
           </div>
           <div className="grid sm:grid-cols-2 gap-x-6 gap-y-4">
             <Field
-              label="Valor unitário (R$)"
+              label="Valor unitário do corte (R$)"
               value={form.valorUnitario}
               isEditing={isEditing}
               type="number"
               step="0.01"
               onChange={(v) => updateField('valorUnitario', v)}
-              display={`R$ ${Number(romaneio.cobranca.valorUnitario).toFixed(2)}`}
+              display={formatBRL(Number(romaneio.cobranca.valorUnitario))}
             />
             <Field
-              label="Valor total (R$)"
-              value={form.valorTotal}
+              label="Valor do corte (R$)"
+              value={form.valorCorte}
               isEditing={isEditing}
               type="number"
               step="0.01"
-              onChange={(v) => updateField('valorTotal', v)}
-              display={`R$ ${Number(romaneio.cobranca.valorTotal).toFixed(2)}`}
-              highlight
+              onChange={(v) => updateField('valorCorte', v)}
+              display={formatBRL(getValorCorte(romaneio.cobranca))}
             />
+
+            {/* Impressão de risco */}
+            <div className="sm:col-span-2 pt-4 border-t border-dashed border-border-medium">
+              <div className="text-xs uppercase tracking-wider text-text-light font-semibold mb-1.5">
+                Impressão de risco
+              </div>
+              {isEditing ? (
+                <div className="flex gap-2" role="radiogroup" aria-label="Cobrar impressão de risco">
+                  {[
+                    { value: true, label: 'Cobrar' },
+                    { value: false, label: 'Não cobrar' },
+                  ].map((opt) => (
+                    <button
+                      key={opt.label}
+                      type="button"
+                      role="radio"
+                      aria-checked={!!form.cobrarRisco === opt.value}
+                      onClick={() => updateField('cobrarRisco', opt.value)}
+                      className={`btn text-xs py-2 px-5 ${
+                        !!form.cobrarRisco === opt.value ? 'btn-primary' : 'btn-outline'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-sm text-text-primary">
+                  {romaneio.cobranca.risco?.cobrar
+                    ? `${Number(romaneio.cobranca.risco.metros).toLocaleString('pt-BR')} m × ${formatBRL(
+                        romaneio.cobranca.risco.valorMetro
+                      )} = ${formatBRL(romaneio.cobranca.risco.valorTotal)}`
+                    : 'Não cobrado'}
+                </div>
+              )}
+            </div>
+
+            {isEditing && form.cobrarRisco && (
+              <>
+                <Field
+                  label="Valor do metro (R$)"
+                  value={form.riscoValorMetro}
+                  isEditing
+                  type="number"
+                  step="0.01"
+                  onChange={(v) => updateField('riscoValorMetro', v)}
+                />
+                <Field
+                  label="Metros de risco"
+                  value={form.riscoMetros}
+                  isEditing
+                  type="number"
+                  step="0.01"
+                  onChange={(v) => updateField('riscoMetros', v)}
+                />
+              </>
+            )}
+
+            <div className="sm:col-span-2 pt-4 border-t border-border-light">
+              <Field
+                label="Total a cobrar (corte + risco)"
+                value=""
+                isEditing={false}
+                highlight
+                display={formatBRL(
+                  isEditing
+                    ? round2(
+                        parseDecimal(form.valorCorte) +
+                          (form.cobrarRisco
+                            ? calcRisco(
+                                parseDecimal(form.riscoValorMetro),
+                                parseDecimal(form.riscoMetros)
+                              )
+                            : 0)
+                      )
+                    : romaneio.cobranca.valorTotal
+                )}
+              />
+            </div>
+
             <div className="sm:col-span-2">
               <Field
                 label="Observação da cobrança"

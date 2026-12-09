@@ -90,9 +90,26 @@ export interface GradeItem {
   quantidade: number;
 }
 
+export interface RomaneioRisco {
+  cobrar: boolean;
+  valorMetro: number; // R$ por metro
+  metros: number;
+  valorTotal: number; // valorMetro × metros (calculado na API)
+}
+
 export interface RomaneioCobranca {
+  valorUnitario: number; // valor unitário do corte (por peça)
+  valorCorte?: number; // total do corte (ausente em romaneios antigos)
+  risco?: RomaneioRisco; // impressão de risco (opcional)
+  valorTotal: number; // TOTAL GERAL = corte + risco
+  observacao?: string;
+}
+
+/** Cobrança enviada para a API (o total geral é recalculado no servidor). */
+export interface RomaneioCobrancaPayload {
   valorUnitario: number;
-  valorTotal: number;
+  valorCorte: number;
+  risco: Pick<RomaneioRisco, 'cobrar' | 'valorMetro' | 'metros'>;
   observacao?: string;
 }
 
@@ -139,7 +156,7 @@ export interface CreateRomaneioPayload {
   cortadorResponsavel?: string;
   conferidoPor?: string;
   grade: GradeItem[];
-  cobranca: RomaneioCobranca;
+  cobranca: RomaneioCobrancaPayload;
   observacoes?: string;
 }
 

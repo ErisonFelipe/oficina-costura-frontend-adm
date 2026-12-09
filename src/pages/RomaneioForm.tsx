@@ -22,6 +22,7 @@ import {
   getRangeLabel,
   formatBRL,
 } from '../utils/pricing';
+import { calcRisco, parseDecimal, round2 } from '../utils/risco';
 
 interface FormData {
   cliente: string;
@@ -72,12 +73,24 @@ export const RomaneioForm: React.FC = () => {
   const [valorTotalInput, setValorTotalInput] = useState('');
   const [editedManually, setEditedManually] = useState(false);
 
+  // Impressão de risco (opcional)
+  const [cobrarRisco, setCobrarRisco] = useState(false);
+  const [riscoValorMetroInput, setRiscoValorMetroInput] = useState('');
+  const [riscoMetrosInput, setRiscoMetrosInput] = useState('');
+
     // Cálculo automático da cobrança
    // Cálculo automático da cobrança
   const quantidadePecasNum = Number(form.quantidadePecas) || 0;
   const valorUnitarioCalculado = getUnitPrice(quantidadePecasNum);
   const valorTotalCalculado = getTotalPrice(quantidadePecasNum);
   const rangeAplicado = getPriceRange(quantidadePecasNum);
+
+  // Totais (corte + risco)
+  const valorCorteNum = parseDecimal(valorTotalInput) || valorTotalCalculado;
+  const riscoValorMetroNum = parseDecimal(riscoValorMetroInput);
+  const riscoMetrosNum = parseDecimal(riscoMetrosInput);
+  const valorRisco = cobrarRisco ? calcRisco(riscoValorMetroNum, riscoMetrosNum) : 0;
+  const totalGeral = round2(valorCorteNum + valorRisco);
 
   // ===== SINCRONIZAÇÃO AUTOMÁTICA (Opção B) =====
   // Sempre que a quantidade de peças muda, se o usuário NÃO editou manualmente,
@@ -179,6 +192,11 @@ export const RomaneioForm: React.FC = () => {
       newErrors.grade = 'Adicione pelo menos uma linha na grade';
     }
 
+    if (cobrarRisco) {
+      if (riscoValorMetroNum <= 0) newErrors.riscoValorMetro = 'Informe o valor do metro';
+      if (riscoMetrosNum <= 0) newErrors.riscoMetros = 'Informe a metragem';
+    }
+
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
@@ -221,9 +239,14 @@ export const RomaneioForm: React.FC = () => {
           quantidade: Number(item.quantidade) || 0,
         })),
         cobranca: {
-        valorUnitario: Number(valorUnitarioInput) || valorUnitarioCalculado,
-        valorTotal: Number(valorTotalInput) || valorTotalCalculado,
-        observacao: cobrancaObservacao.trim() || undefined,
+          valorUnitario: parseDecimal(valorUnitarioInput) || valorUnitarioCalculado,
+          valorCorte: valorCorteNum,
+          risco: {
+            cobrar: cobrarRisco,
+            valorMetro: cobrarRisco ? riscoValorMetroNum : 0,
+            metros: cobrarRisco ? riscoMetrosNum : 0,
+          },
+          observacao: cobrancaObservacao.trim() || undefined,
         },
         observacoes: form.observacoes.trim() || undefined,
       };
@@ -607,7 +630,7 @@ export const RomaneioForm: React.FC = () => {
               )}
             </div>
             <div>
-              <label className="label">Valor total (R$)</label>
+              <label className="label">Valor do corte (R$)</label>
               <input
                 type="text"
                 inputMode="decimal"
@@ -622,6 +645,103 @@ export const RomaneioForm: React.FC = () => {
                   Sugerido pela tabela: {formatBRL(valorTotalCalculado)}
                 </p>
               )}
+            </div>
+          </div>
+
+          {/* ===== IMPRESSÃO DE RISCO ===== */}
+          <div className="mt-6 pt-4 border-t border-dashed border-border-medium">
+            <label className="label">Cobrar impressão de risco?</label>
+            <div className="flex gap-2" role="radiogroup" aria-label="Cobrar impressão de risco">
+              {[
+                { value: true, label: 'Sim' },
+                { value: false, label: 'Não' },
+              ].map((opt) => (
+                <button
+                  key={opt.label}
+                  type="button"
+                  role="radio"
+                  aria-checked={cobrarRisco === opt.value}
+                  onClick={() => setCobrarRisco(opt.value)}
+                  disabled={isSubmitting}
+                  className={`btn text-xs py-2 px-5 ${
+                    cobrarRisco === opt.value ? 'btn-primary' : 'btn-outline'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+
+            <AnimatePresence initial={false}>
+              {cobrarRisco && (
+                <motion.div
+                  className="grid sm:grid-cols-3 gap-4 mt-4"
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: 'auto' }}
+                  exit={{ opacity: 0, height: 0 }}
+                  transition={{ duration: 0.2 }}
+                >
+                  <div>
+                    <label className="label">Valor do metro (R$) *</label>
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      value={riscoValorMetroInput}
+                      onChange={(e) => setRiscoValorMetroInput(e.target.value)}
+                      placeholder="Ex: 8,00"
+                      disabled={isSubmitting}
+                      className={`input ${errors.riscoValorMetro ? 'border-red-400' : ''}`}
+                    />
+                    {errors.riscoValorMetro && (
+                      <p className="mt-1 text-xs text-red-500">{errors.riscoValorMetro}</p>
+                    )}
+                  </div>
+                  <div>
+                    <label className="label">Metros de risco *</label>
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      value={riscoMetrosInput}
+                      onChange={(e) => setRiscoMetrosInput(e.target.value)}
+                      placeholder="Ex: 5,5"
+                      disabled={isSubmitting}
+                      className={`input ${errors.riscoMetros ? 'border-red-400' : ''}`}
+                    />
+                    {errors.riscoMetros && (
+                      <p className="mt-1 text-xs text-red-500">{errors.riscoMetros}</p>
+                    )}
+                  </div>
+                  <div>
+                    <label className="label">Valor do risco</label>
+                    <div className="input bg-bg-secondary font-semibold">
+                      {formatBRL(valorRisco)}
+                    </div>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+
+          {/* ===== RESUMO ===== */}
+          <div className="mt-6 p-4 rounded-lg bg-bg-secondary space-y-1 text-sm">
+            <div className="flex justify-between">
+              <span className="text-text-secondary">Corte</span>
+              <span>{formatBRL(valorCorteNum)}</span>
+            </div>
+            {cobrarRisco && (
+              <div className="flex justify-between">
+                <span className="text-text-secondary">
+                  Risco ({riscoMetrosNum.toLocaleString('pt-BR')} m ×{' '}
+                  {formatBRL(riscoValorMetroNum)})
+                </span>
+                <span>{formatBRL(valorRisco)}</span>
+              </div>
+            )}
+            <div className="flex justify-between items-baseline pt-2 border-t border-border-light">
+              <span className="font-semibold">Total a cobrar</span>
+              <span className="font-serif text-xl font-bold text-accent">
+                {formatBRL(totalGeral)}
+              </span>
             </div>
           </div>
 
