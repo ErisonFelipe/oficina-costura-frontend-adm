@@ -143,6 +143,7 @@ export interface Romaneio {
 }
 
 export interface CreateRomaneioPayload {
+  clientId?: string | null; // vínculo com o cadastro de clientes
   cliente: string;
   data: string;
   produto: string;

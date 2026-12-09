@@ -27,6 +27,8 @@ import {
 import { formatBRL } from '../utils/pricing';
 import { calcPecas } from '../utils/encaixe';
 import { EncaixeInput } from '../components/ui/EncaixeInput';
+import { ClientAutocomplete } from '../components/ui/ClientAutocomplete';
+import { findExactByName, formatPhoneBR } from '../utils/cliente';
 
 /** Campos de cobrança no formato do form de edição. */
 const cobrancaToForm = (c: RomaneioCobranca) => ({
@@ -66,6 +68,7 @@ export const RomaneioDetail: React.FC = () => {
         setRomaneio(res.data);
         setForm({
           cliente: res.data.cliente,
+          clientId: res.data.clientId ?? null,
           data: res.data.data,
           produto: res.data.produto,
           referencia: res.data.referencia || '',
@@ -126,21 +129,39 @@ export const RomaneioDetail: React.FC = () => {
   const handleSendWhatsApp = async () => {
     if (!romaneio) return;
 
-    // Precisa ter o cliente cadastrado para ter o telefone
-    if (!romaneio.client) {
+    // Telefone vem do cadastro do cliente. Se o romaneio não estiver
+    // vinculado, procura o cliente pelo nome e já vincula (vale pra próxima).
+    let client = romaneio.client ?? null;
+
+    if (!client) {
+      try {
+        const res = await api.clients.search(romaneio.cliente);
+        const achado = findExactByName(res.data, romaneio.cliente);
+        if (achado) {
+          const upd = await api.romaneios.update(romaneio.id, { clientId: achado.id });
+          setRomaneio(upd.data);
+          client = upd.data.client ?? achado;
+          toast.success(`Cliente "${achado.name}" vinculado ao romaneio.`);
+        }
+      } catch (err) {
+        console.error('Erro ao buscar cliente pelo nome:', err);
+      }
+    }
+
+    if (!client) {
       toast.error(
-        'Este romaneio não tem um cliente cadastrado. Edite o romaneio e vincule um cliente.'
+        `"${romaneio.cliente}" não foi encontrado no cadastro de clientes. Clique em Editar e escolha o cliente na lista.`,
+        { duration: 6000 }
       );
       return;
     }
 
-    if (!romaneio.client.phone) {
+    if (!client.phone) {
       toast.error('O cliente não tem telefone cadastrado.');
       return;
     }
 
     // Gera o PDF primeiro (fica pronto pro admin anexar)
-        // Gera o PDF primeiro (fica pronto pro admin anexar)
     try {
       toast.loading('Preparando PDF...', { id: 'wpp' });
 
@@ -172,7 +193,7 @@ export const RomaneioDetail: React.FC = () => {
       cobranca: romaneio.cobranca,
     });
 
-    openWhatsApp(romaneio.client.phone, message);
+    openWhatsApp(client.phone, message);
   };
 
   const handleDelete = async () => {
@@ -210,6 +231,7 @@ export const RomaneioDetail: React.FC = () => {
     try {
       const payload = {
         cliente: form.cliente,
+        clientId: form.clientId ?? null,
         data: form.data,
         produto: form.produto,
         referencia: form.referencia || undefined,
@@ -220,7 +242,7 @@ export const RomaneioDetail: React.FC = () => {
         quantidadeFolhas: form.quantidadeFolhas
           ? Number(form.quantidadeFolhas)
           : undefined,
-        quantidadeEncaixados: form.quantidadeEncaixados || undefined,
+        quantidadeEncaixados: form.quantidadeEncaixados ?? '', // '' = apagar
         quantidadePecas: Number(form.quantidadePecas),
         quantidadeVolumes: form.quantidadeVolumes
           ? Number(form.quantidadeVolumes)
@@ -260,6 +282,7 @@ export const RomaneioDetail: React.FC = () => {
     if (!romaneio) return;
     setForm({
       cliente: romaneio.cliente,
+      clientId: romaneio.clientId ?? null,
       data: romaneio.data,
       produto: romaneio.produto,
       referencia: romaneio.referencia || '',
@@ -459,12 +482,41 @@ export const RomaneioDetail: React.FC = () => {
             <h2 className="font-serif text-lg font-semibold">Dados Gerais</h2>
           </div>
           <div className="grid sm:grid-cols-2 gap-x-6 gap-y-4">
-            <Field
-              label="Cliente"
-              value={form.cliente}
-              isEditing={isEditing}
-              onChange={(v) => updateField('cliente', v)}
-            />
+            {isEditing ? (
+              <div>
+                <div className="text-xs uppercase tracking-wider text-text-light font-semibold mb-1.5">
+                  Cliente
+                </div>
+                <ClientAutocomplete
+                  value={form.cliente}
+                  clientId={form.clientId ?? null}
+                  initialClient={romaneio.client}
+                  onChange={(name, clientId) =>
+                    setForm((prev: any) => ({ ...prev, cliente: name, clientId }))
+                  }
+                />
+              </div>
+            ) : (
+              <Field
+                label="Cliente"
+                value={form.cliente}
+                isEditing={false}
+                display={
+                  <span>
+                    {romaneio.cliente}
+                    <span
+                      className={`block text-xs font-normal mt-0.5 ${
+                        romaneio.client ? 'text-emerald-700' : 'text-amber-700'
+                      }`}
+                    >
+                      {romaneio.client
+                        ? `Cadastrado · ${formatPhoneBR(romaneio.client.phone)}`
+                        : 'Sem cadastro vinculado — clique em Editar para vincular'}
+                    </span>
+                  </span>
+                }
+              />
+            )}
             <Field
               label="Data"
               value={form.data}
@@ -860,7 +912,7 @@ interface FieldProps {
   multiline?: boolean;
   fallback?: string;
   highlight?: boolean;
-  display?: string;
+  display?: React.ReactNode;
 }
 
 const Field: React.FC<FieldProps> = ({

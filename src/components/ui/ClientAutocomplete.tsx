@@ -1,12 +1,20 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { FiSearch, FiUserCheck, FiX } from 'react-icons/fi';
+import { FiFileText, FiMail, FiPhone, FiSearch, FiUserCheck, FiX } from 'react-icons/fi';
 import { api } from '../../lib/api';
 import type { ClientSearchResult } from '../../types';
+import { findExactByName, formatPhoneBR } from '../../utils/cliente';
+
+/** Dados do cliente vinculado exibidos abaixo do campo. */
+export type LinkedClient = Pick<ClientSearchResult, 'id' | 'name' | 'phone' | 'email'> & {
+  document?: string | null;
+};
 
 interface ClientAutocompleteProps {
   value: string;
   clientId: string | null;
-  onChange: (name: string, clientId: string | null) => void;
+  onChange: (name: string, clientId: string | null, client?: LinkedClient | null) => void;
+  /** Cliente já vinculado (ex: ao editar um romaneio salvo). */
+  initialClient?: LinkedClient | null;
   disabled?: boolean;
   error?: boolean;
 }
@@ -15,9 +23,13 @@ export const ClientAutocomplete: React.FC<ClientAutocompleteProps> = ({
   value,
   clientId,
   onChange,
+  initialClient,
   disabled,
   error,
 }) => {
+  const [linked, setLinked] = useState<LinkedClient | null>(
+    initialClient && initialClient.id === clientId ? initialClient : null
+  );
   const [isOpen, setIsOpen] = useState(false);
   const [term, setTerm] = useState(value);
   const [results, setResults] = useState<ClientSearchResult[]>([]);
@@ -48,6 +60,14 @@ export const ClientAutocomplete: React.FC<ClientAutocompleteProps> = ({
         const response = await api.clients.search(term);
         setResults(response.data);
         setHighlightIndex(0);
+
+        // Nome digitado igual ao de UM cliente cadastrado → vincula sozinho
+        const exato = findExactByName(response.data, term);
+        if (exato && !clientId) {
+          setLinked(exato);
+          onChange(exato.name, exato.id, exato);
+          setIsOpen(false);
+        }
       } catch (err) {
         console.error('Erro na busca de clientes:', err);
       } finally {
@@ -74,14 +94,16 @@ export const ClientAutocomplete: React.FC<ClientAutocompleteProps> = ({
 
   const handleSelect = (client: ClientSearchResult) => {
     setTerm(client.name);
-    onChange(client.name, client.id);
+    setLinked(client);
+    onChange(client.name, client.id, client);
     setIsOpen(false);
     setResults([]);
   };
 
   const handleClear = () => {
     setTerm('');
-    onChange('', null);
+    setLinked(null);
+    onChange('', null, null);
     setResults([]);
   };
 
@@ -90,7 +112,8 @@ export const ClientAutocomplete: React.FC<ClientAutocompleteProps> = ({
     setTerm(newTerm);
     // Se o usuário digitar algo diferente do cliente vinculado, desvincula
     if (clientId && newTerm !== value) {
-      onChange(newTerm, null);
+      setLinked(null);
+      onChange(newTerm, null, null);
     } else {
       onChange(newTerm, clientId);
     }
@@ -119,17 +142,6 @@ export const ClientAutocomplete: React.FC<ClientAutocompleteProps> = ({
     } else if (e.key === 'Escape') {
       setIsOpen(false);
     }
-  };
-
-  const formatPhone = (phone: string) => {
-    const digits = phone.replace(/\D/g, '');
-    if (digits.length === 11) {
-      return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`;
-    }
-    if (digits.length === 10) {
-      return `(${digits.slice(0, 2)}) ${digits.slice(2, 6)}-${digits.slice(6)}`;
-    }
-    return phone;
   };
 
   return (
@@ -198,7 +210,7 @@ export const ClientAutocomplete: React.FC<ClientAutocompleteProps> = ({
                         {client.name}
                       </div>
                       <div className="text-xs text-text-secondary">
-                        {formatPhone(client.phone)}
+                        {formatPhoneBR(client.phone)}
                         {client.email && ` · ${client.email}`}
                       </div>
                     </div>
@@ -210,10 +222,32 @@ export const ClientAutocomplete: React.FC<ClientAutocompleteProps> = ({
         </div>
       )}
 
+      {/* Dados do cliente vinculado */}
+      {clientId && linked && linked.id === clientId && (
+        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-text-secondary">
+          {linked.phone && (
+            <span className="flex items-center gap-1">
+              <FiPhone className="w-3 h-3" /> {formatPhoneBR(linked.phone)}
+            </span>
+          )}
+          {linked.email && (
+            <span className="flex items-center gap-1">
+              <FiMail className="w-3 h-3" /> {linked.email}
+            </span>
+          )}
+          {linked.document && (
+            <span className="flex items-center gap-1">
+              <FiFileText className="w-3 h-3" /> {linked.document}
+            </span>
+          )}
+        </div>
+      )}
+
       {/* Dica se não houver resultados */}
       {isOpen && !isLoading && term.length >= 2 && results.length === 0 && (
         <div className="absolute z-20 top-full left-0 right-0 mt-1 bg-white border border-border-light rounded-lg shadow-lg px-4 py-3 text-xs text-text-light">
-          Nenhum cliente encontrado. O nome "{term}" será salvo como texto livre.
+          Nenhum cliente encontrado. O nome "{term}" será salvo sem cadastro
+          (o botão Enviar não terá o WhatsApp dele).
         </div>
       )}
     </div>
