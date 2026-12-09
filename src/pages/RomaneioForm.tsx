@@ -23,6 +23,8 @@ import {
   formatBRL,
 } from '../utils/pricing';
 import { calcRisco, parseDecimal, round2 } from '../utils/risco';
+import { calcPecas } from '../utils/encaixe';
+import { EncaixeInput } from '../components/ui/EncaixeInput';
 
 interface FormData {
   cliente: string;
@@ -68,56 +70,77 @@ export const RomaneioForm: React.FC = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   
-    // Estados locais para os valores editáveis
+  // ===== PREÇO DO CORTE =====
+  // Três modos, do mais automático ao mais manual:
+  //  1. Tabela:             unitário da tabela × peças
+  //  2. Unitário especial:  unitário digitado × peças (cliente especial)
+  //  3. Corte fechado:      valor do corte digitado direto
+  // O preço especial NÃO é perdido quando a quantidade de peças muda.
   const [valorUnitarioInput, setValorUnitarioInput] = useState('');
-  const [valorTotalInput, setValorTotalInput] = useState('');
-  const [editedManually, setEditedManually] = useState(false);
+  const [valorCorteInput, setValorCorteInput] = useState('');
+  const [unitarioManual, setUnitarioManual] = useState(false);
+  const [corteManual, setCorteManual] = useState(false);
 
   // Impressão de risco (opcional)
   const [cobrarRisco, setCobrarRisco] = useState(false);
   const [riscoValorMetroInput, setRiscoValorMetroInput] = useState('');
   const [riscoMetrosInput, setRiscoMetrosInput] = useState('');
 
-    // Cálculo automático da cobrança
-   // Cálculo automático da cobrança
   const quantidadePecasNum = Number(form.quantidadePecas) || 0;
   const valorUnitarioCalculado = getUnitPrice(quantidadePecasNum);
   const valorTotalCalculado = getTotalPrice(quantidadePecasNum);
   const rangeAplicado = getPriceRange(quantidadePecasNum);
 
+  const valorUnitarioNum = unitarioManual
+    ? parseDecimal(valorUnitarioInput)
+    : valorUnitarioCalculado;
+  const corteCalculado = unitarioManual
+    ? round2(valorUnitarioNum * quantidadePecasNum)
+    : valorTotalCalculado;
+  const valorCorteNum = corteManual ? parseDecimal(valorCorteInput) : corteCalculado;
+
+  // O que aparece nos inputs (calculado enquanto o usuário não mexe)
+  const valorUnitarioExibido = unitarioManual
+    ? valorUnitarioInput
+    : quantidadePecasNum > 0
+      ? valorUnitarioCalculado.toFixed(2)
+      : '';
+  const valorCorteExibido = corteManual
+    ? valorCorteInput
+    : quantidadePecasNum > 0
+      ? corteCalculado.toFixed(2)
+      : '';
+
+  const handleValorUnitarioChange = (value: string) => {
+    setValorUnitarioInput(value);
+    setUnitarioManual(true);
+    setCorteManual(false); // corte volta a seguir unitário × peças
+  };
+
+  const handleValorCorteChange = (value: string) => {
+    setValorCorteInput(value);
+    setCorteManual(true);
+  };
+
+  const usarTabela = () => {
+    setUnitarioManual(false);
+    setCorteManual(false);
+  };
+
   // Totais (corte + risco)
-  const valorCorteNum = parseDecimal(valorTotalInput) || valorTotalCalculado;
   const riscoValorMetroNum = parseDecimal(riscoValorMetroInput);
   const riscoMetrosNum = parseDecimal(riscoMetrosInput);
   const valorRisco = cobrarRisco ? calcRisco(riscoValorMetroNum, riscoMetrosNum) : 0;
   const totalGeral = round2(valorCorteNum + valorRisco);
 
-  // ===== SINCRONIZAÇÃO AUTOMÁTICA (Opção B) =====
-  // Sempre que a quantidade de peças muda, se o usuário NÃO editou manualmente,
-  // atualiza os valores automaticamente.
+  // ===== ENCAIXE × FOLHAS → PEÇAS =====
+  // Mudou encaixe ou folhas? Recalcula as peças (o campo continua editável).
   useEffect(() => {
-    if (!editedManually && quantidadePecasNum > 0) {
-      setValorUnitarioInput(String(valorUnitarioCalculado));
-      setValorTotalInput(String(valorTotalCalculado));
+    const pecas = calcPecas(form.quantidadeEncaixados, form.quantidadeFolhas);
+    if (pecas > 0) {
+      setForm((prev) => ({ ...prev, quantidadePecas: String(pecas) }));
     }
-  }, [quantidadePecasNum, editedManually, valorUnitarioCalculado, valorTotalCalculado]);
-
-  // Reset do "editedManually" quando a quantidade de peças muda
-  // (para o sistema voltar a calcular automaticamente)
-  useEffect(() => {
-    setEditedManually(false);
-  }, [form.quantidadePecas]);
-
-  // Helpers para o usuário editar manualmente
-  const handleValorUnitarioChange = (value: string) => {
-    setValorUnitarioInput(value);
-    setEditedManually(true);
-  };
-
-  const handleValorTotalChange = (value: string) => {
-    setValorTotalInput(value);
-    setEditedManually(true);
-  };
+  }, [form.quantidadeEncaixados, form.quantidadeFolhas]);
 
   // ===== HANDLERS DO FORM =====
   const handleChange = (
@@ -239,7 +262,7 @@ export const RomaneioForm: React.FC = () => {
           quantidade: Number(item.quantidade) || 0,
         })),
         cobranca: {
-          valorUnitario: parseDecimal(valorUnitarioInput) || valorUnitarioCalculado,
+          valorUnitario: valorUnitarioNum,
           valorCorte: valorCorteNum,
           risco: {
             cobrar: cobrarRisco,
@@ -386,7 +409,7 @@ export const RomaneioForm: React.FC = () => {
             </h2>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 items-start">
             <div>
               <label className="label">Rolos</label>
               <input
@@ -413,17 +436,13 @@ export const RomaneioForm: React.FC = () => {
                 className="input"
               />
             </div>
-            <div>
-              <label className="label">Encaixados</label>
-              <input
-                type="text"
-                name="quantidadeEncaixados"
+            <div className="col-span-2">
+              <label className="label">Encaixe (por folha)</label>
+              <EncaixeInput
                 value={form.quantidadeEncaixados}
-                onChange={handleChange}
-                placeholder="0"
-                min="0"
+                onChange={(v) => setForm((prev) => ({ ...prev, quantidadeEncaixados: v }))}
+                folhas={form.quantidadeFolhas}
                 disabled={isSubmitting}
-                className="input"
               />
             </div>
             <div>
@@ -603,9 +622,21 @@ export const RomaneioForm: React.FC = () => {
               <div className="text-sm text-text-primary font-medium">
                 {getRangeLabel(rangeAplicado)}
               </div>
-              {editedManually && (
-                <div className="text-xs text-amber-700 mt-2 flex items-center gap-1">
-                  ⚠️ Você editou manualmente. Os valores não serão recalculados até você mudar a quantidade de peças.
+              {(unitarioManual || corteManual) && (
+                <div className="text-xs text-amber-700 mt-2 flex flex-wrap items-center gap-2">
+                  <span>
+                    ⭐ Preço especial:{' '}
+                    {corteManual
+                      ? 'valor do corte fechado manualmente.'
+                      : `${formatBRL(valorUnitarioNum)} por peça (tabela: ${formatBRL(valorUnitarioCalculado)}).`}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={usarTabela}
+                    className="underline hover:no-underline"
+                  >
+                    voltar para a tabela
+                  </button>
                 </div>
               )}
             </div>
@@ -617,34 +648,32 @@ export const RomaneioForm: React.FC = () => {
               <input
                 type="text"
                 inputMode="decimal"
-                value={valorUnitarioInput}
+                value={valorUnitarioExibido}
                 onChange={(e) => handleValorUnitarioChange(e.target.value)}
                 placeholder="0.00"
                 disabled={isSubmitting}
                 className="input"
               />
-              {quantidadePecasNum > 0 && !editedManually && (
-                <p className="mt-1 text-xs text-text-light">
-                  Sugerido pela tabela: {formatBRL(valorUnitarioCalculado)}
-                </p>
-              )}
+              <p className="mt-1 text-xs text-text-light">
+                Altere para cobrar um preço especial por peça.
+              </p>
             </div>
             <div>
               <label className="label">Valor do corte (R$)</label>
               <input
                 type="text"
                 inputMode="decimal"
-                value={valorTotalInput}
-                onChange={(e) => handleValorTotalChange(e.target.value)}
+                value={valorCorteExibido}
+                onChange={(e) => handleValorCorteChange(e.target.value)}
                 placeholder="0.00"
                 disabled={isSubmitting}
                 className="input font-semibold"
               />
-              {quantidadePecasNum > 0 && !editedManually && (
-                <p className="mt-1 text-xs text-text-light">
-                  Sugerido pela tabela: {formatBRL(valorTotalCalculado)}
-                </p>
-              )}
+              <p className="mt-1 text-xs text-text-light">
+                {corteManual
+                  ? `Unitário × peças daria ${formatBRL(corteCalculado)}`
+                  : `${formatBRL(valorUnitarioNum)} × ${quantidadePecasNum.toLocaleString('pt-BR')} peças`}
+              </p>
             </div>
           </div>
 

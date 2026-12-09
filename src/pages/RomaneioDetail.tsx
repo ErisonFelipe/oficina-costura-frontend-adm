@@ -25,6 +25,8 @@ import {
   round2,
 } from '../utils/risco';
 import { formatBRL } from '../utils/pricing';
+import { calcPecas } from '../utils/encaixe';
+import { EncaixeInput } from '../components/ui/EncaixeInput';
 
 /** Campos de cobrança no formato do form de edição. */
 const cobrancaToForm = (c: RomaneioCobranca) => ({
@@ -34,6 +36,7 @@ const cobrancaToForm = (c: RomaneioCobranca) => ({
   riscoValorMetro: c.risco?.cobrar ? c.risco.valorMetro : '',
   riscoMetros: c.risco?.cobrar ? c.risco.metros : '',
   cobrancaObservacao: c.observacao || '',
+  corteManual: false, // vira true quando o valor do corte é digitado direto
 });
 
 export const RomaneioDetail: React.FC = () => {
@@ -276,8 +279,32 @@ export const RomaneioDetail: React.FC = () => {
   };
 
   // ===== HELPERS DE EDIÇÃO =====
+  // Campos que mexem no preço do corte
+  const CAMPOS_CORTE = ['valorUnitario', 'quantidadePecas', 'quantidadeFolhas', 'quantidadeEncaixados'];
+
   const updateField = (field: string, value: any) => {
-    setForm((prev) => ({ ...prev, [field]: value }));
+    setForm((prev) => {
+      const next = { ...prev, [field]: value };
+
+      // Encaixe × folhas → peças
+      if (field === 'quantidadeFolhas' || field === 'quantidadeEncaixados') {
+        const pecas = calcPecas(next.quantidadeEncaixados, next.quantidadeFolhas);
+        if (pecas > 0) next.quantidadePecas = pecas;
+      }
+
+      // Digitou o corte direto → fica fechado; mexeu no unitário → volta a calcular
+      if (field === 'valorCorte') next.corteManual = true;
+      if (field === 'valorUnitario') next.corteManual = false;
+
+      // Corte = unitário × peças (usa o unitário salvo, inclusive o especial)
+      if (CAMPOS_CORTE.includes(field) && !next.corteManual) {
+        next.valorCorte = round2(
+          parseDecimal(next.valorUnitario) * (Number(next.quantidadePecas) || 0)
+        ).toFixed(2);
+      }
+
+      return next;
+    });
   };
 
   const updateGradeItem = (
@@ -481,7 +508,7 @@ export const RomaneioDetail: React.FC = () => {
               Informações do Corte
             </h2>
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-4">
+          <div className="grid grid-cols-2 sm:grid-cols-6 gap-4 items-start">
             <Field
               label="Rolos"
               value={form.quantidadeRolos}
@@ -498,14 +525,27 @@ export const RomaneioDetail: React.FC = () => {
               onChange={(v) => updateField('quantidadeFolhas', v)}
               fallback="—"
             />
-            <Field
-              label="Encaixados"
-              value={form.quantidadeEncaixados}
-              isEditing={isEditing}
-              type="number"
-              onChange={(v) => updateField('quantidadeEncaixados', v)}
-              fallback="—"
-            />
+            <div className="col-span-2">
+              {isEditing ? (
+                <>
+                  <div className="text-xs uppercase tracking-wider text-text-light font-semibold mb-1.5">
+                    Encaixe (por folha)
+                  </div>
+                  <EncaixeInput
+                    value={form.quantidadeEncaixados ?? ''}
+                    onChange={(v) => updateField('quantidadeEncaixados', v)}
+                    folhas={form.quantidadeFolhas}
+                  />
+                </>
+              ) : (
+                <Field
+                  label="Encaixe (por folha)"
+                  value={form.quantidadeEncaixados}
+                  isEditing={false}
+                  fallback="—"
+                />
+              )}
+            </div>
             <Field
               label="Peças"
               value={form.quantidadePecas}
