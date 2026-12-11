@@ -22,6 +22,7 @@ import type {
   PaginatedClients,
   RegisterPayload,
   RegisterResponse,
+  DashboardData,
 } from '../types';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3334/api';
@@ -363,6 +364,17 @@ export const api = {
       }
 
       return response.blob();
+    },
+  },
+
+  // ===== DASHBOARD =====
+  dashboard: {
+    async get(meses = 12): Promise<{ data: DashboardData }> {
+      return request<{ data: DashboardData }>(
+        `/admin/dashboard?meses=${meses}`,
+        {},
+        true
+      );
     },
   },
 

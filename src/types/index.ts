@@ -247,3 +247,63 @@ export interface RegisterResponse {
     };
   };
 }
+
+// ===== DASHBOARD =====
+export interface DashboardTotais {
+  romaneios: number;
+  faturamento: number;
+  faturamentoCorte: number;
+  faturamentoRisco: number;
+  pecas: number;
+  clientesAtendidos: number;
+  ticketMedio: number;
+  valorMedioPeca: number;
+}
+
+export interface DashboardMes {
+  mes: string; // YYYY-MM
+  romaneios: number;
+  faturamento: number;
+  faturamentoRisco: number;
+  pecas: number;
+  ticketMedio: number;
+}
+
+export interface DashboardData {
+  periodo: { meses: number; inicio: string; fim: string };
+  totais: DashboardTotais;
+  periodoAnterior: DashboardTotais;
+  variacao: {
+    romaneios: number | null;
+    faturamento: number | null;
+    pecas: number | null;
+    ticketMedio: number | null;
+  };
+  mesAtual: {
+    mes: string;
+    romaneios: number;
+    faturamento: number;
+    projecao: number;
+    diaDoMes: number;
+    diasNoMes: number;
+    faturamentoMesPassado: number;
+  };
+  mensal: DashboardMes[];
+  topClientes: {
+    nome: string;
+    clientId: string | null;
+    romaneios: number;
+    faturamento: number;
+    pecas: number;
+    ultimoRomaneio: string;
+    participacao: number;
+  }[];
+  topProdutos: { produto: string; romaneios: number; pecas: number; faturamento: number }[];
+  clientesSumidos: {
+    nome: string;
+    ultimoRomaneio: string;
+    diasSemPedido: number;
+    totalRomaneios: number;
+  }[];
+  orcamentosPendentes: number;
+}
