@@ -10,10 +10,12 @@ import {
   FiFileText,
   FiRefreshCw,
   FiSend,
+  FiCheck,
+  FiCheckCircle,
   FiUsers,
 } from 'react-icons/fi';
 import { api } from '../lib/api';
-import type { RecebiveisData, RecebivelCliente } from '../types';
+import type { RecebiveisData, RecebivelCliente, RecebivelRomaneio } from '../types';
 import { formatBRL } from '../utils/pricing';
 import { buildCobrancaMessage, openWhatsApp } from '../utils/whatsapp';
 import { formatPhoneBR } from '../utils/cliente';
@@ -28,6 +30,8 @@ export const Recebiveis: React.FC = () => {
   const [dados, setDados] = useState<RecebiveisData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [aberto, setAberto] = useState<string | null>(null);
+  // id do romaneio ou chave do cliente sendo quitado
+  const [quitando, setQuitando] = useState<string | null>(null);
 
   const carregar = useCallback(async () => {
     setIsLoading(true);
@@ -45,6 +49,48 @@ export const Recebiveis: React.FC = () => {
   useEffect(() => {
     carregar();
   }, [carregar]);
+
+  const quitarRomaneio = async (r: RecebivelRomaneio) => {
+    if (quitando) return;
+    setQuitando(r.id);
+    try {
+      await api.romaneios.updatePagamento(r.id, { quitar: true });
+      toast.success(`Romaneio ${r.numero} marcado como pago`);
+      await carregar();
+    } catch (err: any) {
+      toast.error(err?.message || 'Erro ao marcar como pago');
+    } finally {
+      setQuitando(null);
+    }
+  };
+
+  /** Quita todos os romaneios em aberto do cliente (um PATCH por romaneio). */
+  const quitarCliente = async (c: RecebivelCliente) => {
+    if (quitando) return;
+    if (
+      !confirm(
+        `Marcar como pagos os ${c.romaneios.length} romaneio(s) de ${c.cliente} (${formatBRL(c.totalAberto)})?`
+      )
+    ) {
+      return;
+    }
+    setQuitando(c.chave);
+    let ok = 0;
+    try {
+      for (const r of c.romaneios) {
+        await api.romaneios.updatePagamento(r.id, { quitar: true });
+        ok++;
+      }
+      toast.success(`${ok} romaneio(s) de ${c.cliente} marcados como pagos`);
+    } catch (err: any) {
+      toast.error(
+        `${ok} de ${c.romaneios.length} marcados. Erro no restante: ${err?.message || 'tente de novo'}`
+      );
+    } finally {
+      setQuitando(null);
+      await carregar();
+    }
+  };
 
   const cobrar = (c: RecebivelCliente) => {
     if (!c.phone) {
@@ -140,6 +186,22 @@ export const Recebiveis: React.FC = () => {
                       <button
                         onClick={(e) => {
                           e.stopPropagation();
+                          quitarCliente(c);
+                        }}
+                        disabled={!!quitando}
+                        className="btn btn-outline text-sm hidden sm:inline-flex disabled:opacity-50"
+                        title="Marcar todos os romaneios deste cliente como pagos"
+                      >
+                        {quitando === c.chave ? (
+                          <span className="w-4 h-4 border-2 border-accent border-t-transparent rounded-full animate-spin" />
+                        ) : (
+                          <FiCheckCircle className="w-4 h-4" />
+                        )}
+                        Quitar tudo
+                      </button>
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
                           cobrar(c);
                         }}
                         className="btn text-sm text-white"
@@ -160,10 +222,11 @@ export const Recebiveis: React.FC = () => {
                   {expandido && (
                     <div className="bg-bg-secondary px-6 py-3 space-y-2">
                       {c.romaneios.map((r) => (
-                        <button
+                        <div
                           key={r.id}
+                          role="link"
                           onClick={() => navigate(`/romaneios/${r.id}`)}
-                          className="w-full text-left bg-white rounded-lg border border-border-light px-4 py-3 flex flex-col sm:flex-row sm:items-center gap-2 hover:border-accent-light"
+                          className="w-full text-left bg-white rounded-lg border border-border-light px-4 py-3 flex flex-col sm:flex-row sm:items-center gap-2 hover:border-accent-light cursor-pointer"
                         >
                           <div className="min-w-0 flex-1">
                             <span className="font-mono text-sm font-semibold text-accent mr-2">
@@ -187,9 +250,33 @@ export const Recebiveis: React.FC = () => {
                                 </div>
                               )}
                             </div>
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                quitarRomaneio(r);
+                              }}
+                              disabled={!!quitando}
+                              className="btn btn-outline text-xs px-3 py-1.5 disabled:opacity-50"
+                              title="Marcar este romaneio como pago"
+                            >
+                              {quitando === r.id ? (
+                                <span className="w-3.5 h-3.5 border-2 border-accent border-t-transparent rounded-full animate-spin" />
+                              ) : (
+                                <FiCheck className="w-3.5 h-3.5" />
+                              )}
+                              Pago
+                            </button>
                           </div>
-                        </button>
+                        </div>
                       ))}
+                      <button
+                        onClick={() => quitarCliente(c)}
+                        disabled={!!quitando}
+                        className="sm:hidden btn btn-outline text-sm w-full disabled:opacity-50"
+                      >
+                        <FiCheckCircle className="w-4 h-4" />
+                        Quitar tudo de {c.cliente}
+                      </button>
                     </div>
                   )}
                 </motion.div>
