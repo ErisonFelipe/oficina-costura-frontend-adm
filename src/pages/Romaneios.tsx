@@ -14,10 +14,38 @@ import toast from 'react-hot-toast';
 import { Pagination } from '../components/ui/Pagination';
 import { EmptyState } from '../components/ui/EmptyState';
 import { api } from '../lib/api';
-import type { Romaneio, Pagination as PaginationType } from '../types';
+import type {
+  Romaneio,
+  Pagination as PaginationType,
+  RomaneioStatus,
+  PagamentoStatus,
+} from '../types';
+import { PagamentoBadge, StatusProducaoBadge } from '../components/ui/RomaneioBadges';
+import { STATUS_PRODUCAO, ORDEM_STATUS, estaVencido } from '../utils/romaneioStatus';
+import { useAuth } from '../hooks/useAuth';
+
+type FiltroPagamento = PagamentoStatus | 'PENDENTE' | 'VENCIDOS' | undefined;
+
+const FILTROS_PAGAMENTO: { value: FiltroPagamento; label: string }[] = [
+  { value: undefined, label: 'Todos' },
+  { value: 'PENDENTE', label: 'Em aberto' },
+  { value: 'VENCIDOS', label: 'Vencidos' },
+  { value: 'PAGO', label: 'Pagos' },
+];
+
+const chip = (ativo: boolean) =>
+  `inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold border transition-all ${
+    ativo
+      ? 'border-accent bg-accent text-white shadow-sm'
+      : 'border-border-light bg-white text-text-secondary hover:border-accent-light hover:text-text-primary'
+  }`;
 
 export const Romaneios: React.FC = () => {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const podeVerFinanceiro = user?.role === 'ADMIN' || user?.role === 'MANAGER';
+  const [status, setStatus] = useState<RomaneioStatus | undefined>(undefined);
+  const [pagamento, setPagamento] = useState<FiltroPagamento>(undefined);
   const [romaneios, setRomaneios] = useState<Romaneio[]>([]);
   const [pagination, setPagination] = useState<PaginationType | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -42,6 +70,9 @@ export const Romaneios: React.FC = () => {
     try {
       const response = await api.romaneios.list({
         search: search || undefined,
+        status,
+        pagamento: pagamento === 'VENCIDOS' ? undefined : pagamento,
+        vencidos: pagamento === 'VENCIDOS' || undefined,
         page,
         limit: 10,
       });
@@ -53,7 +84,7 @@ export const Romaneios: React.FC = () => {
     } finally {
       setIsLoading(false);
     }
-  }, [search, page]);
+  }, [search, page, status, pagamento]);
 
   useEffect(() => {
     loadRomaneios();
@@ -105,10 +136,12 @@ export const Romaneios: React.FC = () => {
   const clearFilters = () => {
     setSearchInput('');
     setSearch('');
+    setStatus(undefined);
+    setPagamento(undefined);
     setPage(1);
   };
 
-  const hasActiveFilters = !!search;
+  const hasActiveFilters = !!search || !!status || !!pagamento;
 
   return (
     <div className="max-w-7xl mx-auto">
@@ -150,11 +183,62 @@ export const Romaneios: React.FC = () => {
           )}
         </div>
 
+        <div className="flex flex-col lg:flex-row lg:items-center gap-3 mt-3">
+          <div className="flex flex-wrap gap-2">
+            <button
+              onClick={() => {
+                setStatus(undefined);
+                setPage(1);
+              }}
+              className={chip(!status)}
+            >
+              Todos
+            </button>
+            {ORDEM_STATUS.map((s) => (
+              <button
+                key={s}
+                onClick={() => {
+                  setStatus(s);
+                  setPage(1);
+                }}
+                className={chip(status === s)}
+              >
+                {status !== s && (
+                  <span className={`w-1.5 h-1.5 rounded-full ${STATUS_PRODUCAO[s].dot}`} />
+                )}
+                {STATUS_PRODUCAO[s].label}
+              </button>
+            ))}
+          </div>
+          {podeVerFinanceiro && (
+            <div className="flex flex-wrap gap-2 lg:ml-auto">
+              {FILTROS_PAGAMENTO.map((f) => (
+                <button
+                  key={f.label}
+                  onClick={() => {
+                    setPagamento(f.value);
+                    setPage(1);
+                  }}
+                  className={chip(pagamento === f.value)}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
         {hasActiveFilters && (
           <div className="flex items-center justify-between text-xs text-text-light pt-3 mt-3 border-t border-border-light">
             <span>
-              Buscando por:{' '}
-              <strong className="text-text-primary">"{search}"</strong>
+              {search ? (
+                <>
+                  Buscando por:{' '}
+                  <strong className="text-text-primary">"{search}"</strong>
+                </>
+              ) : (
+                'Filtros ativos'
+              )}
             </span>
             <button
               onClick={clearFilters}
@@ -181,13 +265,13 @@ export const Romaneios: React.FC = () => {
             title={hasActiveFilters ? 'Nenhum resultado' : 'Nenhum romaneio ainda'}
             description={
               hasActiveFilters
-                ? 'Tente ajustar o termo de busca.'
+                ? 'Tente ajustar a busca ou os filtros.'
                 : 'Crie o primeiro romaneio de corte para começar.'
             }
             action={
               hasActiveFilters ? (
                 <button onClick={clearFilters} className="btn btn-outline">
-                  Limpar busca
+                  Limpar filtros
                 </button>
               ) : (
                 <Link to="/romaneios/novo" className="btn btn-primary">
@@ -202,11 +286,12 @@ export const Romaneios: React.FC = () => {
             {/* Header da tabela (desktop) */}
             <div className="hidden lg:grid lg:grid-cols-12 gap-4 px-6 py-3 border-b border-border-light bg-bg-secondary text-xs uppercase tracking-wider text-text-light font-semibold">
               <div className="col-span-2">Número</div>
-              <div className="col-span-3">Cliente</div>
-              <div className="col-span-3">Produto</div>
-              <div className="col-span-2">Data</div>
+              <div className="col-span-2">Cliente</div>
+              <div className="col-span-2">Produto</div>
+              <div className="col-span-1">Data</div>
+              <div className="col-span-2">Status</div>
               <div className="col-span-1 text-right">Peças</div>
-              <div className="col-span-1 text-right">Ações</div>
+              <div className="col-span-2 text-right">Ações</div>
             </div>
 
             {/* Linhas */}
@@ -227,12 +312,12 @@ export const Romaneios: React.FC = () => {
                         {romaneio.numero}
                       </div>
                     </div>
-                    <div className="col-span-3">
+                    <div className="col-span-2">
                       <div className="font-semibold text-sm text-text-primary truncate">
                         {romaneio.cliente}
                       </div>
                     </div>
-                    <div className="col-span-3">
+                    <div className="col-span-2">
                       <div className="text-sm text-text-secondary truncate">
                         {romaneio.produto}
                       </div>
@@ -242,14 +327,23 @@ export const Romaneios: React.FC = () => {
                         </div>
                       )}
                     </div>
-                    <div className="col-span-2 text-xs text-text-secondary">
+                    <div className="col-span-1 text-xs text-text-secondary">
                      {romaneio.data.split('-').reverse().join('/')}
 		     </div>
+                    <div className="col-span-2 flex flex-wrap gap-1">
+                      <StatusProducaoBadge status={romaneio.status} />
+                      {podeVerFinanceiro && (
+                        <PagamentoBadge
+                          status={romaneio.pagamentoStatus}
+                          vencido={estaVencido(romaneio)}
+                        />
+                      )}
+                    </div>
                     <div className="col-span-1 text-right text-sm font-semibold text-text-primary">
                       {romaneio.quantidadePecas.toLocaleString('pt-BR')}
                     </div>
                     <div
-                      className="col-span-1 flex items-center justify-end gap-1"
+                      className="col-span-2 flex items-center justify-end gap-1"
                       onClick={(e) => e.stopPropagation()}
                     >
                       <button
@@ -289,6 +383,15 @@ export const Romaneios: React.FC = () => {
                         </div>
                         <div className="text-xs text-text-secondary truncate">
                           {romaneio.produto}
+                        </div>
+                        <div className="flex flex-wrap gap-1 mt-1.5">
+                          <StatusProducaoBadge status={romaneio.status} />
+                          {podeVerFinanceiro && (
+                            <PagamentoBadge
+                              status={romaneio.pagamentoStatus}
+                              vencido={estaVencido(romaneio)}
+                            />
+                          )}
                         </div>
                       </div>
                       <div className="text-right text-xs text-text-light whitespace-nowrap">

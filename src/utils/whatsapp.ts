@@ -78,3 +78,34 @@ ${linhaPdf}
 
 Qualquer dúvida, é só chamar!`;
 }
+
+interface CobrancaWhatsApp {
+  cliente: string;
+  totalAberto: number;
+  romaneios: { numero: string; data: string; saldo: number; vencimento: string | null; vencido: boolean }[];
+}
+
+/**
+ * Mensagem de lembrete de pagamento com os romaneios em aberto do cliente.
+ */
+export function buildCobrancaMessage(c: CobrancaWhatsApp): string {
+  const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  const br = (iso: string) => iso.split('-').reverse().join('/');
+
+  const linhas = c.romaneios
+    .map((r) => {
+      const venc = r.vencimento ? ` · venc. ${br(r.vencimento)}${r.vencido ? ' ⚠️' : ''}` : '';
+      return `• *#${r.numero}* (${br(r.data)}): ${brl(r.saldo)}${venc}`;
+    })
+    .join('\n');
+
+  return `Olá, ${c.cliente}! 👋
+
+Passando para lembrar dos romaneios em aberto com a Lunnexx:
+
+${linhas}
+
+💰 Total em aberto: *${brl(c.totalAberto)}*
+
+Se já tiver feito o pagamento, pode desconsiderar e me mandar o comprovante. Obrigado!`;
+}

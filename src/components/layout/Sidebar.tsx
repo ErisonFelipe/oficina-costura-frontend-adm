@@ -10,6 +10,7 @@ import {
   FiScissors,
   FiFileText,
   FiUserPlus,  
+  FiDollarSign,
 } from 'react-icons/fi';
 import { useAuth } from '../../hooks/useAuth';
 
@@ -24,6 +25,7 @@ const navItems: NavItem[] = [
   { to: '/dashboard', label: 'Dashboard', icon: <FiGrid /> },
   { to: '/quotes', label: 'Orçamentos', icon: <FiClipboard /> },
   { to: '/romaneios', label: 'Romaneios', icon: <FiFileText /> },
+  { to: '/recebiveis', label: 'A receber', icon: <FiDollarSign />, roles: ['ADMIN', 'MANAGER'] },
   { to: '/clients', label: 'Clientes', icon: <FiUserPlus /> },
   { to: '/users', label: 'Usuários', icon: <FiUsers />, roles: ['ADMIN'] },
   { to: '/settings', label: 'Configurações', icon: <FiSettings />, roles: ['ADMIN'] },

@@ -29,6 +29,8 @@ import { calcPecas } from '../utils/encaixe';
 import { EncaixeInput } from '../components/ui/EncaixeInput';
 import { ClientAutocomplete } from '../components/ui/ClientAutocomplete';
 import { findExactByName, formatPhoneBR } from '../utils/cliente';
+import { ProducaoPagamentoCard } from '../components/romaneio/ProducaoPagamentoCard';
+import { useAuth } from '../hooks/useAuth';
 
 /** Campos de cobrança no formato do form de edição. */
 const cobrancaToForm = (c: RomaneioCobranca) => ({
@@ -44,6 +46,8 @@ const cobrancaToForm = (c: RomaneioCobranca) => ({
 export const RomaneioDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const podeVerFinanceiro = user?.role === 'ADMIN' || user?.role === 'MANAGER';
 
   const [romaneio, setRomaneio] = useState<Romaneio | null>(null);
   const [envio, setEnvio] = useState<{ name: string; phone: string } | null>(null);
@@ -448,6 +452,15 @@ export const RomaneioDetail: React.FC = () => {
       </div>
 
       <div className="space-y-6">
+        {/* ===== PRODUÇÃO E PAGAMENTO ===== */}
+        {!isEditing && (
+          <ProducaoPagamentoCard
+            romaneio={romaneio}
+            onChange={setRomaneio}
+            podeVerFinanceiro={podeVerFinanceiro}
+          />
+        )}
+
         {/* ===== DADOS GERAIS ===== */}
         <motion.div
           className="card p-6"
