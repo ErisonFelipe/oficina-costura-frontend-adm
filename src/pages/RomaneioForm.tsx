@@ -67,6 +67,7 @@ export const RomaneioForm: React.FC = () => {
     { cor: '', tamanho: '', quantidade: 0 },
   ]);
   const [cobrancaObservacao, setCobrancaObservacao] = useState('');
+  const [vencimento, setVencimento] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   
@@ -272,6 +273,7 @@ export const RomaneioForm: React.FC = () => {
           observacao: cobrancaObservacao.trim() || undefined,
         },
         observacoes: form.observacoes.trim() || undefined,
+        vencimento: vencimento || null,
       };
 
       const response = await api.romaneios.create(payload);
@@ -774,16 +776,28 @@ export const RomaneioForm: React.FC = () => {
             </div>
           </div>
 
-          <div className="mt-4">
-            <label className="label">Observação da cobrança</label>
-            <input
-              type="text"
-              value={cobrancaObservacao}
-              onChange={(e) => setCobrancaObservacao(e.target.value)}
-              placeholder="Opcional"
-              disabled={isSubmitting}
-              className="input"
-            />
+          <div className="mt-4 grid sm:grid-cols-[1fr_200px] gap-4">
+            <div>
+              <label className="label">Observação da cobrança</label>
+              <input
+                type="text"
+                value={cobrancaObservacao}
+                onChange={(e) => setCobrancaObservacao(e.target.value)}
+                placeholder="Opcional"
+                disabled={isSubmitting}
+                className="input"
+              />
+            </div>
+            <div>
+              <label className="label">Vencimento</label>
+              <input
+                type="date"
+                value={vencimento}
+                onChange={(e) => setVencimento(e.target.value)}
+                disabled={isSubmitting}
+                className="input"
+              />
+            </div>
           </div>
         </motion.div>
 

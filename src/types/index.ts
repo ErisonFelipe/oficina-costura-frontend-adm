@@ -113,6 +113,9 @@ export interface RomaneioCobrancaPayload {
   observacao?: string;
 }
 
+export type RomaneioStatus = 'RECEBIDO' | 'EM_CORTE' | 'PRONTO' | 'ENTREGUE';
+export type PagamentoStatus = 'A_RECEBER' | 'PARCIAL' | 'PAGO';
+
 export interface Romaneio {
   id: string;
   numero: string;
@@ -138,8 +141,63 @@ export interface Romaneio {
   grade: GradeItem[];
   cobranca: RomaneioCobranca;
   observacoes: string | null;
+  status: RomaneioStatus;
+  statusEm: string;
+  pagamentoStatus: PagamentoStatus;
+  valorPago: number;
+  vencimento: string | null; // YYYY-MM-DD
+  pagoEm: string | null; // YYYY-MM-DD
+  formaPagamento: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+/** Registro de pagamento: valorPago é o TOTAL já pago, não o incremento. */
+export interface UpdatePagamentoPayload {
+  valorPago?: number;
+  quitar?: boolean;
+  pagoEm?: string | null;
+  vencimento?: string | null;
+  formaPagamento?: string | null;
+}
+
+export interface RecebivelRomaneio {
+  id: string;
+  numero: string;
+  cliente: string;
+  data: string;
+  produto: string;
+  quantidadePecas: number;
+  valorPago: number;
+  vencimento: string | null;
+  pagamentoStatus: PagamentoStatus;
+  status: RomaneioStatus;
+  total: number;
+  saldo: number;
+  vencido: boolean;
+  diasAtraso: number;
+}
+
+export interface RecebivelCliente {
+  chave: string;
+  cliente: string;
+  clientId: string | null;
+  phone: string | null;
+  totalAberto: number;
+  totalVencido: number;
+  romaneios: RecebivelRomaneio[];
+}
+
+export interface RecebiveisData {
+  hoje: string;
+  resumo: {
+    totalAberto: number;
+    totalVencido: number;
+    romaneiosAbertos: number;
+    romaneiosVencidos: number;
+    clientes: number;
+  };
+  clientes: RecebivelCliente[];
 }
 
 export interface CreateRomaneioPayload {
@@ -159,11 +217,16 @@ export interface CreateRomaneioPayload {
   grade: GradeItem[];
   cobranca: RomaneioCobrancaPayload;
   observacoes?: string;
+  status?: RomaneioStatus;
+  vencimento?: string | null;
 }
 
 export interface ListRomaneiosParams {
   search?: string;
   cliente?: string;
+  status?: RomaneioStatus;
+  pagamento?: PagamentoStatus | 'PENDENTE';
+  vencidos?: boolean;
   page?: number;
   limit?: number;
 }

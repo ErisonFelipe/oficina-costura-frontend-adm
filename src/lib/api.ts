@@ -23,6 +23,9 @@ import type {
   RegisterPayload,
   RegisterResponse,
   DashboardData,
+  RomaneioStatus,
+  UpdatePagamentoPayload,
+  RecebiveisData,
 } from '../types';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3334/api';
@@ -299,6 +302,9 @@ export const api = {
       const search = new URLSearchParams();
       if (params.search) search.set('search', params.search);
       if (params.cliente) search.set('cliente', params.cliente);
+      if (params.status) search.set('status', params.status);
+      if (params.pagamento) search.set('pagamento', params.pagamento);
+      if (params.vencidos) search.set('vencidos', 'true');
       if (params.page) search.set('page', String(params.page));
       if (params.limit) search.set('limit', String(params.limit));
 
@@ -347,6 +353,33 @@ export const api = {
 
     async delete(id: string): Promise<void> {
       await request(`/admin/romaneios/${id}`, { method: 'DELETE' }, true);
+    },
+
+    async updateStatus(
+      id: string,
+      status: RomaneioStatus
+    ): Promise<{ message: string; data: Romaneio }> {
+      return request<{ message: string; data: Romaneio }>(
+        `/admin/romaneios/${id}/status`,
+        { method: 'PATCH', body: JSON.stringify({ status }) },
+        true
+      );
+    },
+
+    async updatePagamento(
+      id: string,
+      payload: UpdatePagamentoPayload
+    ): Promise<{ message: string; data: Romaneio }> {
+      return request<{ message: string; data: Romaneio }>(
+        `/admin/romaneios/${id}/pagamento`,
+        { method: 'PATCH', body: JSON.stringify(payload) },
+        true
+      );
+    },
+
+    /** Contas a receber agrupadas por cliente (só ADMIN/MANAGER). */
+    async recebiveis(): Promise<{ data: RecebiveisData }> {
+      return request<{ data: RecebiveisData }>('/admin/romaneios/recebiveis', {}, true);
     },
 
     /** Link público e temporário (30 dias) do PDF, para mandar ao cliente. */

@@ -13,6 +13,7 @@ import { AdminLayout } from '../components/layout/AdminLayout';
 import { RomaneioForm } from '../pages/RomaneioForm';
 import { RomaneioDetail } from '../pages/RomaneioDetail';
 import { Clients } from '../pages/Clients';
+import { Recebiveis } from '../pages/Recebiveis';
 
 export const AppRoutes: React.FC = () => {
   return (
@@ -37,6 +38,14 @@ export const AppRoutes: React.FC = () => {
 	  <Route path="/romaneios/novo" element={<RomaneioForm />} />
 	  <Route path="/romaneios/:id" element={<RomaneioDetail />} />
 	  <Route path="/clients" element={<Clients />} />
+          <Route
+            path="/recebiveis"
+            element={
+              <ProtectedRoute requiredRole={['ADMIN', 'MANAGER']}>
+                <Recebiveis />
+              </ProtectedRoute>
+            }
+          />
           <Route
             path="/users"
             element={
