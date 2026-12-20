@@ -30,10 +30,12 @@ import { EncaixeInput } from '../components/ui/EncaixeInput';
 import { ClientAutocomplete } from '../components/ui/ClientAutocomplete';
 import { findExactByName, formatPhoneBR } from '../utils/cliente';
 import { ProducaoPagamentoCard } from '../components/romaneio/ProducaoPagamentoCard';
-import { useAuth } from '../hooks/useAuth';
+import { usePermissoes } from '../hooks/usePermissoes';
 
 /** Campos de cobrança no formato do form de edição. */
-const cobrancaToForm = (c: RomaneioCobranca) => ({
+const cobrancaToForm = (c: RomaneioCobranca | undefined) =>
+  // Visualizador não recebe a cobrança da API
+  !c ? {} : ({
   valorUnitario: c.valorUnitario,
   valorCorte: getValorCorte(c),
   cobrarRisco: !!c.risco?.cobrar,
@@ -46,8 +48,7 @@ const cobrancaToForm = (c: RomaneioCobranca) => ({
 export const RomaneioDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { user } = useAuth();
-  const podeVerFinanceiro = user?.role === 'ADMIN' || user?.role === 'MANAGER';
+  const { verFinanceiro: podeVerFinanceiro, verCobranca, editar, excluir } = usePermissoes();
 
   const [romaneio, setRomaneio] = useState<Romaneio | null>(null);
   const [envio, setEnvio] = useState<{ name: string; phone: string } | null>(null);
@@ -384,6 +385,7 @@ export const RomaneioDetail: React.FC = () => {
         <div className="flex flex-wrap gap-2">
           {!isEditing ? (
             <>
+              {editar && (
               <button
                 onClick={() => setIsEditing(true)}
                 className="btn btn-outline text-sm"
@@ -391,6 +393,8 @@ export const RomaneioDetail: React.FC = () => {
                 <FiEdit2 className="w-4 h-4" />
                 Editar
               </button>
+              )}
+              {verCobranca && (<>
               <button
                 onClick={handleSendWhatsApp}
                 className="btn text-sm text-white"
@@ -412,12 +416,15 @@ export const RomaneioDetail: React.FC = () => {
                 )}
                 Baixar PDF
               </button>
+              </>)}
+              {excluir && (
               <button
                 onClick={handleDelete}
                 className="btn btn-outline text-sm text-red-600 hover:bg-red-50"
               >
                 <FiTrash2 className="w-4 h-4" />
               </button>
+              )}
             </>
           ) : (
             <>
@@ -726,7 +733,8 @@ export const RomaneioDetail: React.FC = () => {
           </div>
         </motion.div>
 
-        {/* ===== COBRANÇA ===== */}
+        {/* ===== COBRANÇA (Gerente e Administrador) ===== */}
+        {verCobranca && romaneio.cobranca && (
         <motion.div
           className="card p-6"
           initial={{ opacity: 0, y: 10 }}
@@ -847,6 +855,7 @@ export const RomaneioDetail: React.FC = () => {
             </div>
           </div>
         </motion.div>
+        )}
 
         {/* ===== CONFERÊNCIA ===== */}
         <motion.div

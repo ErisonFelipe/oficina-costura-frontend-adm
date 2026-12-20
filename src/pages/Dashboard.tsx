@@ -19,7 +19,7 @@ import { RankingList } from '../components/dashboard/RankingList';
 import { Badge } from '../components/ui/Badge';
 import { EmptyState } from '../components/ui/EmptyState';
 import { api } from '../lib/api';
-import { useAuth } from '../hooks/useAuth';
+import { usePermissoes } from '../hooks/usePermissoes';
 import type { DashboardData, Quote, QuoteStats } from '../types';
 import {
   formatBRL,
@@ -63,9 +63,8 @@ const Painel: React.FC<{
 );
 
 export const Dashboard: React.FC = () => {
-  const { user } = useAuth();
-  // VIEWER não tem acesso aos números financeiros (a API devolve 403)
-  const podeVerFinanceiro = user?.role === 'ADMIN' || user?.role === 'MANAGER';
+  // Só o Administrador vê números financeiros (a API devolve 403 aos outros)
+  const { verFinanceiro: podeVerFinanceiro } = usePermissoes();
 
   const [meses, setMeses] = useState<number>(12);
   const [dados, setDados] = useState<DashboardData | null>(null);
@@ -151,7 +150,9 @@ export const Dashboard: React.FC = () => {
         <div>
           <h1 className="font-serif text-3xl font-semibold text-text-primary mb-2">Dashboard</h1>
           <p className="text-sm text-text-secondary">
-            Como estão os cortes, o faturamento e os clientes da oficina.
+            {podeVerFinanceiro
+              ? "Como estão os cortes, o faturamento e os clientes da oficina."
+              : "Últimos orçamentos recebidos pelo site."}
           </p>
         </div>
         {podeVerFinanceiro && (

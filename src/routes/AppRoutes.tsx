@@ -35,13 +35,20 @@ export const AppRoutes: React.FC = () => {
           <Route path="/quotes" element={<Quotes />} />
           <Route path="/quotes/:id" element={<QuoteDetail />} />
 	  <Route path="/romaneios" element={<Romaneios />} />
-	  <Route path="/romaneios/novo" element={<RomaneioForm />} />
+	  <Route
+            path="/romaneios/novo"
+            element={
+              <ProtectedRoute requiredRole={['ADMIN', 'MANAGER']}>
+                <RomaneioForm />
+              </ProtectedRoute>
+            }
+          />
 	  <Route path="/romaneios/:id" element={<RomaneioDetail />} />
 	  <Route path="/clients" element={<Clients />} />
           <Route
             path="/recebiveis"
             element={
-              <ProtectedRoute requiredRole={['ADMIN', 'MANAGER']}>
+              <ProtectedRoute requiredRole={['ADMIN']}>
                 <Recebiveis />
               </ProtectedRoute>
             }

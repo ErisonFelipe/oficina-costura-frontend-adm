@@ -13,6 +13,7 @@ import {
 } from 'react-icons/fi';
 import toast from 'react-hot-toast';
 import { api } from '../lib/api';
+import { usePermissoes } from '../hooks/usePermissoes';
 import type { GradeItem } from '../types';
 import { ClientAutocomplete } from '../components/ui/ClientAutocomplete';
 import {
@@ -61,6 +62,7 @@ const initialFormData: FormData = {
 };
 
 export const RomaneioForm: React.FC = () => {
+  const { verFinanceiro } = usePermissoes();
   const navigate = useNavigate();
   const [form, setForm] = useState<FormData>(initialFormData);
   const [grade, setGrade] = useState<GradeItem[]>([
@@ -273,7 +275,7 @@ export const RomaneioForm: React.FC = () => {
           observacao: cobrancaObservacao.trim() || undefined,
         },
         observacoes: form.observacoes.trim() || undefined,
-        vencimento: vencimento || null,
+        vencimento: verFinanceiro ? vencimento || null : undefined,
       };
 
       const response = await api.romaneios.create(payload);
@@ -776,7 +778,7 @@ export const RomaneioForm: React.FC = () => {
             </div>
           </div>
 
-          <div className="mt-4 grid sm:grid-cols-[1fr_200px] gap-4">
+          <div className={`mt-4 grid gap-4 ${verFinanceiro ? 'sm:grid-cols-[1fr_200px]' : ''}`}>
             <div>
               <label className="label">Observação da cobrança</label>
               <input
@@ -788,6 +790,7 @@ export const RomaneioForm: React.FC = () => {
                 className="input"
               />
             </div>
+            {verFinanceiro && (
             <div>
               <label className="label">Vencimento</label>
               <input
@@ -798,6 +801,7 @@ export const RomaneioForm: React.FC = () => {
                 className="input"
               />
             </div>
+            )}
           </div>
         </motion.div>
 
