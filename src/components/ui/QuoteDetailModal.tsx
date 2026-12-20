@@ -4,6 +4,7 @@ import { Modal } from './Modal';
 import { Badge } from './Badge';
 import type { Quote, QuoteStatus } from '../../types';
 import { api } from '../../lib/api';
+import { usePermissoes } from '../../hooks/usePermissoes';
 import toast from 'react-hot-toast';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
@@ -28,6 +29,7 @@ export const QuoteDetailModal: React.FC<QuoteDetailModalProps> = ({
   onClose,
   onUpdated,
 }) => {
+  const { editar } = usePermissoes();
   const [status, setStatus] = useState<QuoteStatus>('PENDING');
   const [notes, setNotes] = useState('');
   const [isSaving, setIsSaving] = useState(false);
@@ -156,6 +158,7 @@ export const QuoteDetailModal: React.FC<QuoteDetailModalProps> = ({
                   key={opt.value}
                   type="button"
                   onClick={() => setStatus(opt.value)}
+                  disabled={!editar}
                   className={`px-3 py-2 rounded-lg text-xs font-semibold transition-all ${
                     status === opt.value
                       ? 'bg-accent text-white shadow-sm'
@@ -183,6 +186,7 @@ export const QuoteDetailModal: React.FC<QuoteDetailModalProps> = ({
           </div>
 
           <div className="flex flex-col sm:flex-row gap-3 pt-2">
+            {editar && (
             <button
               onClick={handleSave}
               disabled={isSaving}
@@ -200,6 +204,7 @@ export const QuoteDetailModal: React.FC<QuoteDetailModalProps> = ({
                 </>
               )}
             </button>
+            )}
 
             {whatsappLink && (
               <a

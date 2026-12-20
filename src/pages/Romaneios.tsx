@@ -22,7 +22,7 @@ import type {
 } from '../types';
 import { PagamentoBadge, StatusProducaoBadge } from '../components/ui/RomaneioBadges';
 import { STATUS_PRODUCAO, ORDEM_STATUS, estaVencido } from '../utils/romaneioStatus';
-import { useAuth } from '../hooks/useAuth';
+import { usePermissoes } from '../hooks/usePermissoes';
 
 type FiltroPagamento = PagamentoStatus | 'PENDENTE' | 'VENCIDOS' | undefined;
 
@@ -42,8 +42,7 @@ const chip = (ativo: boolean) =>
 
 export const Romaneios: React.FC = () => {
   const navigate = useNavigate();
-  const { user } = useAuth();
-  const podeVerFinanceiro = user?.role === 'ADMIN' || user?.role === 'MANAGER';
+  const { verFinanceiro: podeVerFinanceiro, verCobranca, editar, excluir } = usePermissoes();
   const [status, setStatus] = useState<RomaneioStatus | undefined>(undefined);
   const [pagamento, setPagamento] = useState<FiltroPagamento>(undefined);
   const [romaneios, setRomaneios] = useState<Romaneio[]>([]);
@@ -155,10 +154,12 @@ export const Romaneios: React.FC = () => {
             Gerencie os romaneios de corte da Danka Modas.
           </p>
         </div>
-        <Link to="/romaneios/novo" className="btn btn-primary self-start">
-          <FiPlus className="w-4 h-4" />
-          Novo romaneio
-        </Link>
+        {editar && (
+          <Link to="/romaneios/novo" className="btn btn-primary self-start">
+            <FiPlus className="w-4 h-4" />
+            Novo romaneio
+          </Link>
+        )}
       </div>
 
       {/* Filtros */}
@@ -273,12 +274,12 @@ export const Romaneios: React.FC = () => {
                 <button onClick={clearFilters} className="btn btn-outline">
                   Limpar filtros
                 </button>
-              ) : (
+              ) : editar ? (
                 <Link to="/romaneios/novo" className="btn btn-primary">
                   <FiPlus className="w-4 h-4" />
                   Criar romaneio
                 </Link>
-              )
+              ) : undefined
             }
           />
         ) : (
@@ -353,6 +354,7 @@ export const Romaneios: React.FC = () => {
                       >
                         <FiEye className="w-4 h-4" />
                       </button>
+                      {verCobranca && (
                       <button
                         onClick={() => handleDownloadPdf(romaneio)}
                         className="p-2 rounded-lg hover:bg-accent-bg text-text-secondary hover:text-accent transition-colors"
@@ -360,6 +362,8 @@ export const Romaneios: React.FC = () => {
                       >
                         <FiDownload className="w-4 h-4" />
                       </button>
+                      )}
+                      {excluir && (
                       <button
                         onClick={() => handleDelete(romaneio)}
                         disabled={deletingId === romaneio.id}
@@ -368,6 +372,7 @@ export const Romaneios: React.FC = () => {
                       >
                         <FiTrash2 className="w-4 h-4" />
                       </button>
+                      )}
                     </div>
                   </div>
 
@@ -406,12 +411,15 @@ export const Romaneios: React.FC = () => {
                         className="flex gap-1"
                         onClick={(e) => e.stopPropagation()}
                       >
+                        {verCobranca && (
                         <button
                           onClick={() => handleDownloadPdf(romaneio)}
                           className="p-1.5 rounded-lg hover:bg-accent-bg text-text-secondary hover:text-accent transition-colors"
                         >
                           <FiDownload className="w-4 h-4" />
                         </button>
+                        )}
+                        {excluir && (
                         <button
                           onClick={() => handleDelete(romaneio)}
                           disabled={deletingId === romaneio.id}
@@ -419,6 +427,7 @@ export const Romaneios: React.FC = () => {
                         >
                           <FiTrash2 className="w-4 h-4" />
                         </button>
+                        )}
                       </div>
                     </div>
                   </div>

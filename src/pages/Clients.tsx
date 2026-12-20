@@ -15,9 +15,11 @@ import { Pagination } from '../components/ui/Pagination';
 import { EmptyState } from '../components/ui/EmptyState';
 import { ClientFormModal } from '../components/ui/ClientFormModal';
 import { api } from '../lib/api';
+import { usePermissoes } from '../hooks/usePermissoes';
 import type { Client, Pagination as PaginationType } from '../types';
 
 export const Clients: React.FC = () => {
+  const { editar, excluir } = usePermissoes();
   const [clients, setClients] = useState<Client[]>([]);
   const [pagination, setPagination] = useState<PaginationType | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -126,10 +128,12 @@ export const Clients: React.FC = () => {
             Cadastro de clientes para agilizar a criação de romaneios.
           </p>
         </div>
-        <button onClick={handleNew} className="btn btn-primary self-start">
-          <FiPlus className="w-4 h-4" />
-          Novo cliente
-        </button>
+        {editar && (
+          <button onClick={handleNew} className="btn btn-primary self-start">
+            <FiPlus className="w-4 h-4" />
+            Novo cliente
+          </button>
+        )}
       </div>
 
       {/* Filtros */}
@@ -212,12 +216,12 @@ export const Clients: React.FC = () => {
                 <button onClick={clearFilters} className="btn btn-outline">
                   Limpar filtros
                 </button>
-              ) : (
+              ) : editar ? (
                 <button onClick={handleNew} className="btn btn-primary">
                   <FiPlus className="w-4 h-4" />
                   Cadastrar cliente
                 </button>
-              )
+              ) : undefined
             }
           />
         ) : (
@@ -282,6 +286,7 @@ export const Clients: React.FC = () => {
 
                     {/* Ações */}
                     <div className="flex items-center gap-1 flex-shrink-0">
+                      {editar && (
                       <button
                         onClick={() => handleEdit(client)}
                         className="p-2 rounded-lg hover:bg-accent-bg text-text-secondary hover:text-accent transition-colors"
@@ -289,6 +294,8 @@ export const Clients: React.FC = () => {
                       >
                         <FiEdit2 className="w-4 h-4" />
                       </button>
+                      )}
+                      {excluir && (
                       <button
                         onClick={() => handleDelete(client)}
                         disabled={deletingId === client.id}
@@ -297,6 +304,7 @@ export const Clients: React.FC = () => {
                       >
                         <FiTrash2 className="w-4 h-4" />
                       </button>
+                      )}
                     </div>
                   </div>
                 </motion.div>

@@ -16,9 +16,11 @@ import { StatusFilter } from '../components/ui/StatusFilter';
 import { EmptyState } from '../components/ui/EmptyState';
 import { QuoteDetailModal } from '../components/ui/QuoteDetailModal';
 import { api } from '../lib/api';
+import { usePermissoes } from '../hooks/usePermissoes';
 import type { Quote, QuoteStatus, Pagination as PaginationType } from '../types';
 
 export const Quotes: React.FC = () => {
+  const { excluir } = usePermissoes();
   const [quotes, setQuotes] = useState<Quote[]>([]);
   const [pagination, setPagination] = useState<PaginationType | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -252,6 +254,7 @@ export const Quotes: React.FC = () => {
                       >
                         <FiEye className="w-4 h-4" />
                       </button>
+                      {excluir && (
                       <button
                         onClick={() => handleDelete(quote)}
                         disabled={deletingId === quote.id}
@@ -260,6 +263,7 @@ export const Quotes: React.FC = () => {
                       >
                         <FiTrash2 className="w-4 h-4" />
                       </button>
+                      )}
                     </div>
                   </div>
 
@@ -293,6 +297,7 @@ export const Quotes: React.FC = () => {
                         >
                           <FiEye className="w-4 h-4" />
                         </button>
+                        {excluir && (
                         <button
                           onClick={() => handleDelete(quote)}
                           disabled={deletingId === quote.id}
@@ -300,6 +305,7 @@ export const Quotes: React.FC = () => {
                         >
                           <FiTrash2 className="w-4 h-4" />
                         </button>
+                        )}
                       </div>
                     </div>
                   </div>
